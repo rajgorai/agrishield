@@ -16,7 +16,7 @@ public class GeminiService {
 
     private final RestTemplate restTemplate = new RestTemplate();
     private final String apiKey;
-    private String activeModelName = "gemini-3.8-flash"; // Safe fallback
+    private String activeModelName = "gemini-3.6-flash"; // Safe fallback
     private final String modelsUrl = "https://generativelanguage.googleapis.com/v1/models";
 
     public GeminiService(@Value("${spring.ai.google.gemini.api-key}") String apiKey) {
@@ -49,7 +49,7 @@ public class GeminiService {
                         .map(m -> (String) m.get("name"))
                         .collect(Collectors.toList());
 
-                // Sort by version (highest first)
+                // Sort by version (lowest first)
                 Pattern versionPattern = Pattern.compile("gemini-(\\d+\\.\\d+)-flash");
                 flashCandidates.sort((a, b) -> {
                     Matcher ma = versionPattern.matcher(a);
@@ -57,7 +57,7 @@ public class GeminiService {
                     if (!ma.find() || !mb.find()) return 0;
                     double va = Double.parseDouble(ma.group(1));
                     double vb = Double.parseDouble(mb.group(1));
-                    return Double.compare(vb, va); // Descending
+                    return Double.compare(va, vb); // Descending
                 });
 
                 System.out.println("📋 [Gemini] Found Flash candidates (3.6+): " + flashCandidates);
@@ -114,9 +114,9 @@ public class GeminiService {
     public String askQuestion(String question, List<Map<String, String>> history) {
         List<String> modelsToTry = new ArrayList<>();
         modelsToTry.add(activeModelName);
-        modelsToTry.add("gemini-3.8-flash");
-        modelsToTry.add("gemini-3.7-flash");
         modelsToTry.add("gemini-3.6-flash");
+        modelsToTry.add("gemini-3.7-flash");
+        modelsToTry.add("gemini-3.8-flash");
 
         for (String model : modelsToTry) {
             try {

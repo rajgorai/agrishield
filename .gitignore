@@ -1,5 +1,5 @@
 # ============ JAVA / MAVEN ============
-backend/backend/target/
+backend/target/
 *.class
 *.jar
 !.mvn/wrapper/maven-wrapper.jar
@@ -41,14 +41,14 @@ Thumbs.db
 *.log
 
 # ============ ML MODELS (too large for Git) ============
-backend/backend/ml_service/models/*.pt
-backend/backend/ml_service/models/*.safetensors
-backend/backend/ml_service/models/.cache/
+backend/ml_service/models/*.pt
+backend/ml_service/models/*.safetensors
+backend/ml_service/models/.cache/
 
 # ============ ML DEBUG EXPORTS ============
-backend/backend/ml_service/s1_labels.txt
-backend/backend/ml_service/s2_labels.txt
-backend/backend/ml_service/s2_class_names.txt
+backend/ml_service/s1_labels.txt
+backend/ml_service/s2_labels.txt
+backend/ml_service/s2_class_names.txt
 
-# DO NOT IGNORE JSON FILES (needed by ML service)
-!backend/backend/ml_service/models/*.json
+# DO NOT IGNORE JSON FILES
+!backend/ml_service/models/*.json
