@@ -41,8 +41,6 @@ Thumbs.db
 *.log
 
 # ============ ML MODELS (too large for Git) ============
-backend/backend/ml_service/models/*.h5
-backend/backend/ml_service/models/*.keras
 backend/backend/ml_service/models/*.pt
 backend/backend/ml_service/models/*.safetensors
 backend/backend/ml_service/models/.cache/

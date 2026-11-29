@@ -41,8 +41,6 @@ node_modules/
 dist/
 
 # S1 and S2 models (large — do not commit)
-ml_service/models/*.h5
-ml_service/models/*.keras
 ml_service/models/*.pt
 ml_service/models/*.safetensors
 ml_service/models/.cache/
