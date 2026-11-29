@@ -40,13 +40,17 @@ Thumbs.db
 # ============ LOGS ============
 *.log
 
-
-# ML models (too large for Git🦣)
+# ============ ML MODELS (too large for Git) ============
+backend/backend/ml_service/models/*.h5
+backend/backend/ml_service/models/*.keras
 backend/backend/ml_service/models/*.pt
 backend/backend/ml_service/models/*.safetensors
-backend/backend/ml_service/models/*.json
+backend/backend/ml_service/models/.cache/
 
-# ML debug exports
+# ============ ML DEBUG EXPORTS ============
 backend/backend/ml_service/s1_labels.txt
 backend/backend/ml_service/s2_labels.txt
 backend/backend/ml_service/s2_class_names.txt
+
+# DO NOT IGNORE JSON FILES (needed by ML service)
+!backend/backend/ml_service/models/*.json
