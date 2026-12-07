@@ -15,6 +15,8 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
 
+import java.time.LocalDateTime;
+import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -37,6 +39,27 @@ public class ChatController {
         this.chatHistoryRepository = chatHistoryRepository;
         this.userRepository = userRepository;
         this.jwtUtil = jwtUtil;
+    }
+
+    // ===== Helper method to build Context-Aware Prompt =====
+    private String buildContextPrompt(String question, User user) {
+        LocalDateTime now = LocalDateTime.now();
+        DateTimeFormatter dateFormatter = DateTimeFormatter.ofPattern("EEEE, MMMM d, yyyy");
+        DateTimeFormatter timeFormatter = DateTimeFormatter.ofPattern("HH:mm");
+
+        String currentDate = now.format(dateFormatter);
+        String currentTime = now.format(timeFormatter);
+
+        // Get district, fallback to West Bengal if null
+        String region = (user != null && user.getDistrict() != null && !user.getDistrict().isEmpty())
+                ? user.getDistrict() + ", India"
+                : "West Bengal, India";
+
+        // We wrap the user's question with invisible system instructions
+        return "System Note: The current date is " + currentDate + ", time is " + currentTime +
+                ". The user is located in " + region +
+                ". Keep the current season, local weather patterns, and Indian agricultural cycles (Kharif, Rabi, Zaid) in mind when answering. " +
+                "User Question: " + question;
     }
 
     // ===== POST: /api/chat/ask (Text only, with conversation history) =====
@@ -68,25 +91,30 @@ public class ChatController {
                 }
             }
 
-            String answer = geminiService.askQuestion(question, history);
-
-            // Save chat history (extract user from JWT if present)
+            // 1. Get User BEFORE calling Gemini so we know their region
+            User user = null;
             String authHeader = request.getHeader("Authorization");
             if (authHeader != null && authHeader.startsWith("Bearer ")) {
                 try {
                     String token = authHeader.substring(7);
                     String phone = jwtUtil.extractPhone(token);
-                    User user = userRepository.findByPhone(phone).orElse(null);
-                    if (user != null) {
-                        ChatHistory chat = new ChatHistory();
-                        chat.setUserId(user.getId());
-                        chat.setQuestion(question);
-                        chat.setAnswer(answer);
-                        chatHistoryRepository.save(chat);
-                    }
+                    user = userRepository.findByPhone(phone).orElse(null);
                 } catch (Exception e) {
-                    // Don't save if token is invalid
+                    // Ignore invalid token for context
                 }
+            }
+
+            // 2. Build context-aware prompt and call Gemini
+            String contextPrompt = buildContextPrompt(question, user);
+            String answer = geminiService.askQuestion(contextPrompt, history);
+
+            // 3. Save chat history (using the original question, not the system prompt)
+            if (user != null) {
+                ChatHistory chat = new ChatHistory();
+                chat.setUserId(user.getId());
+                chat.setQuestion(question);
+                chat.setAnswer(answer);
+                chatHistoryRepository.save(chat);
             }
 
             return ResponseEntity.ok(Map.of("answer", answer));
@@ -103,29 +131,37 @@ public class ChatController {
             @RequestParam(value = "question", defaultValue = "") String question,
             HttpServletRequest request) {
         try {
-            String answer = geminiService.askWithImage(
-                    question,
-                    image.getBytes(),
-                    image.getContentType()
-            );
-
-            // Save chat history (extract user from JWT if present)
+            // 1. Get User BEFORE calling Gemini
+            User user = null;
             String authHeader = request.getHeader("Authorization");
             if (authHeader != null && authHeader.startsWith("Bearer ")) {
                 try {
                     String token = authHeader.substring(7);
                     String phone = jwtUtil.extractPhone(token);
-                    User user = userRepository.findByPhone(phone).orElse(null);
-                    if (user != null) {
-                        ChatHistory chat = new ChatHistory();
-                        chat.setUserId(user.getId());
-                        chat.setQuestion(question.isEmpty() ? "[Image analysis]" : question + " [with image]");
-                        chat.setAnswer(answer);
-                        chatHistoryRepository.save(chat);
-                    }
-                } catch (Exception e) {
-                    // Don't save if token is invalid
-                }
+                    user = userRepository.findByPhone(phone).orElse(null);
+                } catch (Exception e) {}
+            }
+
+            // 2. Build context-aware prompt
+            String finalQuestion = (question == null || question.trim().isEmpty())
+                    ? "Please analyze this crop leaf image and provide a treatment plan."
+                    : question;
+            String contextPrompt = buildContextPrompt(finalQuestion, user);
+
+            // 3. Call Gemini Vision with the context prompt
+            String answer = geminiService.askWithImage(
+                    contextPrompt,
+                    image.getBytes(),
+                    image.getContentType()
+            );
+
+            // 4. Save chat history
+            if (user != null) {
+                ChatHistory chat = new ChatHistory();
+                chat.setUserId(user.getId());
+                chat.setQuestion(question.isEmpty() ? "[Image analysis]" : question + " [with image]");
+                chat.setAnswer(answer);
+                chatHistoryRepository.save(chat);
             }
 
             return ResponseEntity.ok(Map.of("answer", answer));
